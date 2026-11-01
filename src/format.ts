@@ -204,7 +204,7 @@ export function formatIsPercent(formatStr: string): boolean {
   return clean.includes("%");
 }
 
-export interface ActualLabelOptions {
+export function formatActualLabel(opts: {
   value: number;
   modelFormat: string;
   cardUnits: string;
@@ -213,11 +213,7 @@ export interface ActualLabelOptions {
   locale: string;
   dataMaxAbs: number;
   withSign?: boolean;
-  uniformDecimals?: number;
-  stripSuffixDivisor?: number;
-}
-
-export function formatActualLabel(opts: ActualLabelOptions): string {
+}): string {
   const {
     value,
     modelFormat,
@@ -226,8 +222,7 @@ export function formatActualLabel(opts: ActualLabelOptions): string {
     autoDecimals,
     locale,
     dataMaxAbs,
-    withSign,
-    uniformDecimals, stripSuffixDivisor
+    withSign
   } = opts;
 
   const hasModelFormat = !!modelFormat && modelFormat.length > 0;
@@ -236,13 +231,9 @@ export function formatActualLabel(opts: ActualLabelOptions): string {
   if (hasMultiPattern) {
     const isAutoUnits = !cardUnits || cardUnits === "auto";
     const formatWins = isAutoUnits || multiPatternCarriesAffix(modelFormat);
-    const scaleRaw = formatWins
+    const scale = formatWins
       ? { scale: 1, suffix: "" }
       : getDisplayScale(cardUnits, dataMaxAbs);
-    const scale =
-      stripSuffixDivisor && scaleRaw.scale >= 1000 && scaleRaw.scale === stripSuffixDivisor
-        ? { scale: scaleRaw.scale, suffix: "" }
-        : scaleRaw;
     const scaledValue = value / scale.scale;
     const decOverride = cardDecimals > 0 ? cardDecimals : undefined;
     const body = formatVarianceValue(scaledValue, modelFormat, locale, decOverride) + scale.suffix;
@@ -287,31 +278,9 @@ export function formatActualLabel(opts: ActualLabelOptions): string {
   } else if (!hasModelFormat) {
     const base = !cardUnits || cardUnits === "auto" ? autoDecimals : 0;
     const divisor = scaleValue === 1001 ? 1e3 : scaleValue;
-    createOpts.precision = base > 0 ? base : (uniformDecimals ?? autoScaleDecimals(value, divisor));
+    createOpts.precision = base > 0 ? base : autoScaleDecimals(value, divisor);
   }
-  const realDivisor = scaleValue === 1001 ? 1e3 : scaleValue;
-  const stripSuffix = !!stripSuffixDivisor && realDivisor >= 1e3 && realDivisor === stripSuffixDivisor;
-  if (stripSuffix) createOpts.value = 0;
   const formatter = pbiValueFormatter.create(createOpts);
-  const body = formatter.format(stripSuffix ? value / realDivisor : value);
+  const body = formatter.format(value);
   return withSign && value > 0 && !body.startsWith("+") ? "+" + body : body;
-}
-
-export function labelScaleDivisor(cardUnits: string, hasModelFormat: boolean, dataMaxAbs: number): number {
-  switch (cardUnits) {
-    case "thousands":
-      return 1e3;
-    case "millions":
-      return 1e6;
-    case "billions":
-      return 1e9;
-    case "none":
-      return 0;
-    default:
-      if (hasModelFormat) return 0;
-      if (dataMaxAbs >= 1e9) return 1e9;
-      if (dataMaxAbs >= 1e6) return 1e6;
-      if (dataMaxAbs >= 1e3) return 1e3;
-      return 0;
-  }
 }
