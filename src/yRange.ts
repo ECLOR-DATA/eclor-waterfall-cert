@@ -76,3 +76,35 @@ export function computeYRange(items: YRangeItem[], opts: YRangeOptions): YRangeR
 
   return { yMin, yMax, allPillarsPositive, allPillarsNegative };
 }
+export interface RangeRoomNeed {
+  lo: number;
+  hi: number;
+  up: number;
+  down: number;
+}
+
+export function extendRangeForRoom(
+  yMin: number,
+  yMax: number,
+  needs: ReadonlyArray<RangeRoomNeed>,
+  lengthPx: number
+): { yMin: number; yMax: number } {
+  if (!(lengthPx > 0) || needs.length === 0 || !(yMax > yMin)) return { yMin, yMax };
+  const cap = 0.45;
+  let lo = yMin;
+  let hi = yMax;
+  for (let pass = 0; pass < 6; pass++) {
+    let nextHi = hi;
+    let nextLo = lo;
+    for (const n of needs) {
+      const u = Math.min(cap, Math.max(0, n.up) / lengthPx);
+      const d = Math.min(cap, Math.max(0, n.down) / lengthPx);
+      if (u > 0) nextHi = Math.max(nextHi, (n.hi - u * lo) / (1 - u));
+      if (d > 0) nextLo = Math.min(nextLo, (n.lo - d * hi) / (1 - d));
+    }
+    if (nextHi === hi && nextLo === lo) break;
+    hi = nextHi;
+    lo = nextLo;
+  }
+  return { yMin: lo, yMax: hi };
+}
